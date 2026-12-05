@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ECHO ORBIT — 回声轨道</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #081426; --panel: #0b1b33; --panel2: #0e2242;
+    --copper: #c8956c; --copper-dim: #8a6a4d; --cream: #f2e8d5;
+    --cream-dim: #bfae8f; --green: #7fc98a; --blue-sig: #6fb3e0;
+    --gold: #e8b34b; --red: #e06c5a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--cream); font-family: Georgia, 'Times New Roman', serif; }
+  body { width: 1280px; margin: 0 auto; padding: 8px 14px 6px; }
+  header { display: flex; align-items: baseline; gap: 18px; border-bottom: 1px solid var(--copper-dim); padding-bottom: 8px; }
+  header h1 { font-size: 26px; letter-spacing: 4px; color: var(--cream); }
+  header h1 span { color: var(--copper); font-size: 16px; letter-spacing: 2px; }
+  header .counts { font-size: 12px; letter-spacing: 2px; color: var(--copper); }
+  header .spacer { flex: 1; }
+  header .phase { font-size: 12px; letter-spacing: 2px; color: var(--gold); }
+  header .score { font-size: 13px; letter-spacing: 1px; color: var(--cream); }
+  button { font-family: Georgia, serif; cursor: pointer; }
+  button:disabled { opacity: 0.45; cursor: default; }
+
+  main { display: flex; gap: 12px; margin-top: 8px; }
+  #chart-wrap { position: relative; flex: 0 0 760px; }
+  #chart { display: block; width: 760px; height: 520px; border: 1px solid var(--copper-dim); background: var(--bg); }
+  #chart-caption { font-size: 11px; letter-spacing: 1px; color: var(--cream-dim); padding: 5px 2px 0; }
+  #chart-caption b { color: var(--copper); }
+
+  aside { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--copper-dim); padding: 7px 10px; }
+  .panel h2 { font-size: 11px; letter-spacing: 3px; color: var(--copper); margin-bottom: 6px; font-weight: normal; }
+
+  #resources { display: flex; gap: 8px; }
+  .res-box { flex: 1; background: var(--panel); border: 1px solid var(--copper-dim); padding: 6px 8px; text-align: center; position: relative; }
+  .res-box.low { border-color: var(--red); }
+  .res-box.low .res-val { color: var(--red); }
+  .res-label { font-size: 10px; letter-spacing: 2px; color: var(--cream-dim); }
+  .res-val { font-size: 26px; color: var(--cream); line-height: 1.1; }
+  .res-val small { font-size: 13px; color: var(--cream-dim); }
+  .delta { position: absolute; top: -9px; right: 4px; font-size: 12px; font-weight: bold; opacity: 0; transition: opacity .2s; }
+  .delta.show { opacity: 1; }
+  .delta.up { color: var(--green); }
+  .delta.down { color: var(--red); }
+
+  #sys-name { font-size: 16px; letter-spacing: 1px; }
+  #sys-info, #sel-name { font-size: 11px; color: var(--cream-dim); letter-spacing: 1px; margin-top: 2px; }
+  #anomaly-list { margin-top: 6px; }
+  .anom { display: flex; gap: 6px; font-size: 12px; padding: 3px 6px; border: 1px solid transparent; cursor: pointer; align-items: baseline; }
+  .anom:hover { border-color: var(--copper-dim); }
+  .anom.sel { border-color: var(--copper); background: var(--panel2); }
+  .anom-id { color: var(--copper); }
+  .anom-kind { color: var(--cream-dim); font-size: 10px; letter-spacing: 1px; }
+  .anom-name { flex: 1; }
+  .anom-mark { font-size: 10px; letter-spacing: 1px; }
+  .anom.done .anom-mark { color: var(--gold); }
+  .anom.known .anom-mark { color: var(--green); }
+  .anom.heard .anom-mark { color: var(--blue-sig); }
+  .anom.hidden-anom { color: var(--cream-dim); }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .actions button { flex: 1 1 46%; background: var(--panel2); color: var(--cream); border: 1px solid var(--copper); padding: 6px 6px; font-size: 12px; letter-spacing: 1px; }
+  .actions button:hover:not(:disabled) { background: #14305a; }
+  #btn-return { border-color: var(--gold); color: var(--gold); }
+  #btn-distress { border-color: var(--red); color: var(--red); }
+
+  #card-panel { border-color: var(--gold); background: #12233f; }
+  #card-panel.hidden { display: none; }
+  #card-title { font-size: 15px; color: var(--gold); letter-spacing: 1px; }
+  #card-desc { font-size: 12px; color: var(--cream); margin: 4px 0; }
+  #card-hazard { font-size: 11px; color: var(--red); margin-bottom: 6px; }
+  .choice { display: flex; gap: 8px; width: 100%; text-align: left; background: var(--panel); color: var(--cream); border: 1px solid var(--copper-dim); padding: 7px 8px; margin-top: 5px; font-size: 12px; align-items: baseline; }
+  .choice:hover { border-color: var(--gold); background: var(--panel2); }
+  .choice-key { color: var(--gold); font-weight: bold; }
+  .choice-label { flex: 1; }
+  .choice-nums { color: var(--green); font-size: 11px; white-space: nowrap; }
+  #card-close { margin-top: 6px; background: none; border: none; color: var(--cream-dim); font-size: 11px; letter-spacing: 2px; }
+
+  .upg { display: flex; gap: 6px; font-size: 11px; padding: 3px 0; align-items: baseline; border-bottom: 1px dotted #22395e; }
+  .upg-name { color: var(--cream); white-space: nowrap; }
+  .upg-name i { color: var(--cream-dim); font-style: normal; }
+  .upg-desc { flex: 1; color: var(--cream-dim); }
+  .upg-btn { background: var(--panel2); color: var(--gold); border: 1px solid var(--copper-dim); font-size: 11px; padding: 2px 8px; white-space: nowrap; }
+  .upg.owned .upg-btn { color: var(--green); border: none; background: none; cursor: default; }
+
+  #log-strip { margin-top: 8px; }
+  #log-strip h2 { font-size: 11px; letter-spacing: 3px; color: var(--copper); margin-bottom: 4px; font-weight: normal; }
+  #log-list { overflow-y: auto; max-height: 58px; font-size: 12px; line-height: 1.45; }
+  .log-line { display: flex; gap: 6px; padding: 1px 0; }
+  .log-n { color: var(--copper); flex: 0 0 30px; }
+  .log-mark { flex: 0 0 12px; text-align: center; }
+  .mark-green { color: var(--green); }
+  .mark-amber { color: var(--gold); }
+  .mark-q { color: var(--blue-sig); }
+  .log-text { flex: 1; color: var(--cream); }
+
+  footer { margin-top: 8px; border-top: 1px solid var(--copper-dim); padding-top: 5px; font-size: 11px; color: var(--cream-dim); letter-spacing: 1px; display: flex; gap: 20px; }
+  footer b { color: var(--copper); font-weight: normal; }
+
+  #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: #2a1a12; color: var(--gold); border: 1px solid var(--gold); padding: 8px 16px; font-size: 13px; letter-spacing: 1px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 40; }
+  #toast.show { opacity: 1; }
+
+  .overlay { position: fixed; inset: 0; background: rgba(4, 10, 22, 0.88); z-index: 30; display: flex; align-items: center; justify-content: center; }
+  .overlay.hidden { display: none; }
+  .sheet { width: 860px; max-height: 92vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--copper); padding: 28px 34px; text-align: center; }
+  .sheet h1 { font-size: 40px; letter-spacing: 8px; }
+  .sheet h1 span { color: var(--copper); font-size: 20px; letter-spacing: 4px; display: block; margin-top: 4px; }
+  .sheet .tagline { font-size: 13px; color: var(--cream-dim); letter-spacing: 1px; margin: 10px 0 4px; font-style: italic; }
+  .sheet .counts { font-size: 13px; letter-spacing: 3px; color: var(--gold); margin-bottom: 16px; }
+  .sheet h3 { font-size: 12px; letter-spacing: 3px; color: var(--copper); font-weight: normal; margin: 14px 0 8px; }
+  #hull-row { display: flex; gap: 8px; }
+  .hull-card { flex: 1; border: 1px solid var(--copper-dim); padding: 10px 8px; cursor: pointer; text-align: left; }
+  .hull-card.sel { border-color: var(--gold); background: var(--panel2); }
+  .hull-name { font-size: 13px; letter-spacing: 1px; }
+  .hull-cn { font-size: 11px; color: var(--cream-dim); }
+  .hull-stats { font-size: 11px; color: var(--green); margin: 6px 0 4px; }
+  .hull-note { font-size: 11px; color: var(--cream-dim); font-style: italic; }
+  .howto { font-size: 12px; line-height: 1.7; color: var(--cream); text-align: left; }
+  .howto b { color: var(--gold); font-weight: normal; }
+  .big-btn { margin-top: 18px; background: var(--panel2); color: var(--gold); border: 1px solid var(--gold); font-size: 16px; letter-spacing: 3px; padding: 12px 34px; }
+  .big-btn:hover { background: #14305a; }
+  #hull-line { margin-top: 10px; font-size: 12px; color: var(--cream-dim); letter-spacing: 1px; }
+  .sum-reason { font-size: 13px; letter-spacing: 2px; color: var(--gold); }
+  .sum-score { font-size: 64px; color: var(--cream); margin: 8px 0 0; }
+  .sum-rank { font-size: 18px; letter-spacing: 4px; color: var(--copper); margin-bottom: 14px; }
+  .sum-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; font-size: 11px; color: var(--cream-dim); letter-spacing: 1px; }
+  .sum-grid span { display: block; font-size: 22px; color: var(--cream); }
+  .sum-note { margin-top: 12px; font-size: 11px; color: var(--cream-dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>ECHO ORBIT <span>回声轨道</span></h1>
+  <span class="counts">12 SYSTEMS · 36 ANOMALIES · 5 HULLS</span>
+  <span class="spacer"></span>
+  <span class="phase" id="phase-label">—</span>
+  <span class="score" id="score-label">SCORE 0</span>
+  <span class="score" id="count-label">0/36 ANOMALIES · 0/20 LOGS</span>
+</header>
+
+<main>
+  <div id="chart-wrap">
+    <canvas id="chart" width="760" height="520"></canvas>
+    <div id="chart-caption"><b>◆</b> GOLD = RESOLVED &nbsp; <b style="color:var(--green)">◆</b> GREEN = CHARTED &nbsp; <b style="color:var(--blue-sig)">◇</b> BLUE = HEARD, NOT YET SCANNED &nbsp;·&nbsp; CLICK A SYSTEM TO SELECT IT, CLICK A LINKED SYSTEM AND JUMP</div>
+    <div class="panel" id="log-strip">
+      <h2>DISCOVERY LOG · 发现日志 &nbsp; <span style="color:var(--green)">● NEW</span> <span style="color:var(--gold)">▲ NOTE</span> <span style="color:var(--blue-sig)">? HEARD</span></h2>
+      <div id="log-list"></div>
+    </div>
+  </div>
+
+  <aside>
+    <div id="resources">
+      <div class="res-box" id="box-signal"><div class="res-label">SIGNAL</div><div class="res-val" id="res-signal">0</div><span class="delta" id="delta-signal"></span></div>
+      <div class="res-box" id="box-fuel"><div class="res-label">FUEL</div><div class="res-val"><span id="res-fuel">0</span><small id="res-fuel-max">/30</small></div><span class="delta" id="delta-fuel"></span></div>
+      <div class="res-box" id="box-hull"><div class="res-label">HULL</div><div class="res-val"><span id="res-hull">0</span><small id="res-hull-max">/20</small></div><span class="delta" id="delta-hull"></span></div>
+      <div class="res-box" id="box-parts"><div class="res-label">PARTS</div><div class="res-val" id="res-parts">0</div><span class="delta" id="delta-parts"></span></div>
+    </div>
+
+    <div class="panel">
+      <h2>CURRENT SYSTEM · 当前星系</h2>
+      <div id="sys-name">SOL GATE · 日门</div>
+      <div id="sys-info">RING 0 · TIER 1 · 4 ROUTES</div>
+      <div id="sel-name">HERE</div>
+      <div id="anomaly-list"></div>
+      <div class="actions" style="margin-top:8px">
+        <button id="btn-scan">SCAN 〔S〕</button>
+        <button id="btn-jump">JUMP 〔J〕</button>
+        <button id="btn-land">LAND 〔L〕</button>
+        <button id="btn-repair">REPAIR 〔R〕</button>
+        <button id="btn-return">RETURN TO SOL GATE 〔B〕</button>
+        <button id="btn-distress">DISTRESS CALL</button>
+      </div>
+    </div>
+
+    <div class="panel hidden" id="card-panel">
+      <h2>SALVAGE CARD · 打捞抉择</h2>
+      <div id="card-title"></div>
+      <div id="card-desc"></div>
+      <div id="card-hazard"></div>
+      <div id="card-choices"></div>
+      <button id="card-close">CLOSE 〔ESC〕 — WALK AWAY</button>
+    </div>
+
+    <div class="panel">
+      <h2>SHIPYARD UPGRADES · 船坞升级 — 8</h2>
+      <div id="upgrades-list"></div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <span><b>S</b> SCAN</span><span><b>J</b> JUMP</span><span><b>L</b> LAND</span><span><b>R</b> REPAIR</span><span><b>B</b> RETURN</span><span><b>1/2/3</b> CHOOSE</span><span><b>M</b> SOUND</span>
+  <span style="flex:1"></span>
+  <button id="btn-mute" style="background:none;border:1px solid var(--copper-dim);color:var(--cream-dim);font-size:11px;padding:2px 10px;letter-spacing:1px">SOUND ON 〔M〕</button>
+</footer>
+
+<div id="toast"></div>
+
+<div class="overlay" id="title-overlay">
+  <div class="sheet">
+    <h1>ECHO ORBIT<span>回声轨道 · A HAND-DRAWN STAR CHART</span></h1>
+    <div class="tagline">Twelve systems. Thirty-six anomalies. One ship, and an echo that answers back.</div>
+    <div class="counts">12 SYSTEMS · 36 ANOMALIES · 5 HULLS · 8 UPGRADES · 20 CREW LOGS</div>
+    <h3>— CHOOSE YOUR HULL · 选船 —</h3>
+    <div id="hull-row"></div>
+    <div id="hull-line"></div>
+    <h3>— HOW TO PLAY · 玩法 —</h3>
+    <div class="howto">
+      <b>SCAN</b> spends 2 FUEL and raises SIGNAL — it turns heard “?” signals into charted anomalies.<br>
+      <b>JUMP</b> spends 3 FUEL along the copper routes. <b>LAND</b> on a charted anomaly and pick one of three trades — every number is printed on the card, nothing is hidden. Tier 2 hurts 1 extra HULL, Tier 3 hurts 2, and Tier 3 needs SIGNAL 10 to even land.<br>
+      <b>REPAIR</b> spends 3 PARTS for 4 HULL. Low on fuel? <b>DISTRESS</b> spends 2 SIGNAL on a 50/50 call: rescue fuel, or pirates.<br>
+      When FUEL runs low, <b>RETURN</b> to SOL GATE and bank the run. Score = anomalies ×100 + logs ×50 + parts ×10 + signal.
+    </div>
+    <button class="big-btn" id="btn-start">START EXPEDITION 〔ENTER〕</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="summary-overlay">
+  <div class="sheet">
+    <h1 style="font-size:28px">EXPEDITION REPORT<span>远航报告</span></h1>
+    <div id="summary-body"></div>
+    <button class="big-btn" id="btn-again">SAIL AGAIN 〔ENTER〕</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
