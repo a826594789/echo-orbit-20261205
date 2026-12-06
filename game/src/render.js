@@ -2,6 +2,7 @@
 // Deep blue ground, copper-gold engraving lines, cream lettering —
 // a 19th-century celestial atlas, not a neon arcade.
 import { SYSTEMS, EDGES, CANVAS_W, CANVAS_H, anomalyById, anomaliesIn, systemById } from './config.js';
+import { pathHome, returnFuelCost } from './game.js';
 import { mulberry32 } from './rng.js';
 
 const COPPER = '#c8956c';
@@ -85,6 +86,23 @@ export function drawChart(ctx, s) {
     ctx.stroke();
   }
 
+  // Way home: the shortest route back to SOL GATE, drawn in gold and
+  // priced in fuel. The salvage-vs-fuel trade-off, on the map itself.
+  if (s.screen === 'play' && s.system !== 'SOL') {
+    const route = [s.system, ...pathHome(s)];
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    route.forEach((id, i) => {
+      const p = systemById(id);
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
   // Compass rose, top right.
   const cx = 712, cy = 48;
   ctx.strokeStyle = COPPER;
@@ -110,7 +128,7 @@ export function drawChart(ctx, s) {
   const bob = Math.sin(s.clock * 0.9) * 1.5;
   for (const sys of SYSTEMS) {
     for (const a of anomaliesIn(sys.id)) {
-      const done = !!s.resolved[a.id];
+      const done = s.resolved[a.id] !== undefined;
       const known = !!s.revealed[a.id];
       const heard = !!s.heard[a.id];
       if (!done && !known && !heard) continue;
@@ -191,4 +209,13 @@ export function drawChart(ctx, s) {
   engraveText(ctx, 'SURVEY OF TWELVE SYSTEMS · PLATE I', 30, 52, '10px Georgia, serif', CREAM_DIM, 'left');
   ctx.strokeStyle = COPPER_DIM;
   ctx.beginPath(); ctx.moveTo(30, 62); ctx.lineTo(210, 62); ctx.stroke();
+  // Way-home price, under the cartouche: fuel as "how many jumps left"
+  // and what the trip home costs. At SOL GATE there is nowhere to go.
+  if (s.screen === 'play') {
+    const hops = pathHome(s).length;
+    const home = s.system === 'SOL'
+      ? 'AT SOL GATE — DOCK HOME FREE'
+      : `WAY HOME: ${hops} JUMP${hops > 1 ? 'S' : ''} · ${returnFuelCost(s)} FUEL`;
+    engraveText(ctx, home, 30, 76, 'bold 10px Georgia, serif', GOLD, 'left');
+  }
 }

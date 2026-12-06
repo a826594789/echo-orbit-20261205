@@ -6,7 +6,7 @@
 // + signal at return.
 import {
   ANOMALIES, HULLS, UPGRADES, COST, T3_SIGNAL_GATE, LOW_FUEL,
-  anomalyById, anomaliesIn, neighbors, systemById, rankFor,
+  anomalyById, anomaliesIn, neighbors, systemById, rankFor, logAuthor,
 } from './config.js';
 import { mulberry32 } from './rng.js';
 
@@ -53,10 +53,45 @@ export function newRun(hullIdx, seed) {
 export function resolvedCount(s) { return Object.keys(s.resolved).length; }
 export function logsCount(s) { return s.logsFound.length; }
 
+// Shortest route home (BFS over the chart's jump routes), as system ids
+// after the current one. The way home is drawn on the chart in gold and
+// priced in fuel — the run's core trade-off, visible, not just a number.
+export function pathHome(s) {
+  if (s.system === 'SOL') return [];
+  const prev = { [s.system]: null };
+  const q = [s.system];
+  while (q.length) {
+    const cur = q.shift();
+    for (const n of neighbors(cur)) {
+      if (!(n in prev)) {
+        prev[n] = cur;
+        if (n === 'SOL') {
+          const p = ['SOL'];
+          let c = 'SOL';
+          while (prev[c] !== null) { c = prev[c]; p.unshift(c); }
+          return p.slice(1);
+        }
+        q.push(n);
+      }
+    }
+  }
+  return [];
+}
+
+export function returnFuelCost(s) { return pathHome(s).length * jumpCost(s); }
+export function jumpsLeft(s) { return Math.floor(s.fuel / jumpCost(s)); }
+
+// Score still out there: unresolved anomalies x100 + unfound logs x50.
+export function leftBehind(s) {
+  const unres = ANOMALIES.filter((a) => s.resolved[a.id] === undefined).length;
+  const unlogged = ANOMALIES.filter((a) => a.log && !s.logsFound.includes(a.id)).length;
+  return { anomalies: unres, logs: unlogged, score: unres * 100 + unlogged * 50 };
+}
+
 export function phaseOf(s) {
   if (s.fuel <= LOW_FUEL) return 'return';
   if (s.system && systemById(s.system).ring >= 2) return 'salvage';
-  if (resolvedCount(s) > 0 && ANOMALIES.some((a) => s.resolved[a.id] && a.tier >= 2)) return 'salvage';
+  if (resolvedCount(s) > 0 && ANOMALIES.some((a) => s.resolved[a.id] !== undefined && a.tier >= 2)) return 'salvage';
   return 'survey';
 }
 
@@ -86,7 +121,7 @@ export function startExpedition(s) {
 // hidden until a scan identifies them.
 export function hearSystem(s, sysId) {
   for (const a of anomaliesIn(sysId)) {
-    if (!s.heard[a.id] && !s.resolved[a.id]) {
+    if (!s.heard[a.id] && s.resolved[a.id] === undefined) {
       s.heard[a.id] = true;
       addLog(s, 'heard', '?', `Unknown signal heard in ${systemById(sysId).name} — ${a.kind}.`);
     }
@@ -106,7 +141,7 @@ export function doScan(s) {
   s.scans += 1;
   const newly = [];
   for (const a of anomaliesIn(s.system)) {
-    if (!s.revealed[a.id] && !s.resolved[a.id]) {
+    if (!s.revealed[a.id] && s.resolved[a.id] === undefined) {
       s.revealed[a.id] = true;
       newly.push(a);
     }
@@ -137,6 +172,14 @@ export function canJump(s, targetId) {
 export function doJump(s, targetId) {
   const check = canJump(s, targetId);
   if (!check.ok) return check;
+  // Leaving a system with charted-but-unresolved anomalies is a priced
+  // loss: say so in the log, with the score it costs.
+  const left = anomaliesIn(s.system).filter(
+    (a) => s.resolved[a.id] === undefined && (s.revealed[a.id] || s.heard[a.id]),
+  ).length;
+  if (left > 0) {
+    addLog(s, 'warning', 'amber', `Left ${left} unresolved ${left > 1 ? 'anomalies' : 'anomaly'} behind in ${systemById(s.system).name} — ${left * 100} score stays in the dark.`);
+  }
   s.fuel -= jumpCost(s);
   s.system = targetId;
   s.selectedSystem = targetId;
@@ -147,7 +190,7 @@ export function doJump(s, targetId) {
   hearSystem(s, targetId);
   if (s.upgrades.eye) {
     for (const a of anomaliesIn(targetId)) {
-      if (!s.revealed[a.id] && !s.resolved[a.id]) {
+      if (!s.revealed[a.id] && s.resolved[a.id] === undefined) {
         s.revealed[a.id] = true;
         addLog(s, 'discovery', 'green', `Cartographer's Eye: ${a.name} (${a.kind}, Tier ${a.tier}) charted on arrival.`);
       }
@@ -162,7 +205,7 @@ export function landGate(s, anomalyId) {
   if (!a) return { ok: false, why: 'no such anomaly' };
   if (s.screen !== SCREEN_PLAY) return { ok: false, why: 'not playing' };
   if (a.sys !== s.system) return { ok: false, why: 'that anomaly is in another system' };
-  if (s.resolved[anomalyId]) return { ok: false, why: 'already resolved' };
+  if (s.resolved[anomalyId] !== undefined) return { ok: false, why: 'already resolved' };
   if (!s.revealed[anomalyId]) return { ok: false, why: 'scan this system first — the signal is still unknown' };
   if (a.tier === 3 && s.signal < T3_SIGNAL_GATE) {
     return { ok: false, why: `Tier 3 needs a strong echo lock: SIGNAL ${T3_SIGNAL_GATE} (now ${s.signal})` };
@@ -203,9 +246,10 @@ export function applyChoice(s, anomalyId, choiceIdx) {
   if (dP) bits.push(`${dP > 0 ? '+' : ''}${dP} PARTS`);
   if (hazard) bits.push(`hazard −${hazard} HULL`);
   addLog(s, 'discovery', 'green', `${a.name}: ${label} — ${bits.join(', ') || 'nothing changed'}.`);
-  if (a.log) {
+  if (a.log && !s.logsFound.includes(a.id)) {
     s.logsFound.push(a.id);
-    addLog(s, 'log', 'green', `Crew log recovered — ${a.log}`);
+    const author = logAuthor(a.id);
+    addLog(s, 'log', 'green', `Crew log recovered — ${author.name} (${author.role}): ${a.log}`);
   }
   if (s.hullHp <= 0) return endRun(s, 'hull');
   if (s.fuel <= 0) return endRun(s, 'fuel');
@@ -259,7 +303,12 @@ export function buyUpgrade(s, id) {
 
 export function endRun(s, reason) {
   s.endReason = reason;
-  s.score = computeScore(s);
+  // v2: docking home alive banks a safe-return bonus. Dying adrift (fuel)
+  // or losing the hull forfeits it — that is what makes RETURN a decision
+  // instead of a free teleport. Sim: v1 full clears ended in fuel death
+  // 15/25 runs at full score; the bonus is the 归航 arc's teeth.
+  s.returnBonus = reason === 'return' ? 500 : 0;
+  s.score = computeScore(s) + s.returnBonus;
   s.screen = SCREEN_SUMMARY;
   if (reason === 'return') addLog(s, 'info', 'green', 'Docked at SOL GATE. Expedition complete.');
   if (reason === 'fuel') addLog(s, 'warning', 'amber', 'Out of fuel, adrift. The expedition ends here.');

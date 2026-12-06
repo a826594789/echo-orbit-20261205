@@ -47,6 +47,9 @@
   .delta.up { color: var(--green); }
   .delta.down { color: var(--red); }
 
+  #fuel-line { font-size: 11px; letter-spacing: 1px; color: var(--gold); padding: 2px 2px 0; }
+  #fuel-line .dim { color: var(--cream-dim); }
+
   #sys-name { font-size: 16px; letter-spacing: 1px; }
   #sys-info, #sel-name { font-size: 11px; color: var(--cream-dim); letter-spacing: 1px; margin-top: 2px; }
   #anomaly-list { margin-top: 6px; }
@@ -119,6 +122,10 @@
   .hull-cn { font-size: 11px; color: var(--cream-dim); }
   .hull-stats { font-size: 11px; color: var(--green); margin: 6px 0 4px; }
   .hull-note { font-size: 11px; color: var(--cream-dim); font-style: italic; }
+  #crew-row { display: flex; gap: 8px; }
+  .crew-chip { flex: 1; border: 1px solid var(--copper-dim); padding: 8px 6px; text-align: left; }
+  .crew-name { font-size: 12px; letter-spacing: 1px; }
+  .crew-role { font-size: 10px; color: var(--cream-dim); letter-spacing: 1px; margin-top: 3px; }
   .howto { font-size: 12px; line-height: 1.7; color: var(--cream); text-align: left; }
   .howto b { color: var(--gold); font-weight: normal; }
   .big-btn { margin-top: 18px; background: var(--panel2); color: var(--gold); border: 1px solid var(--gold); font-size: 16px; letter-spacing: 3px; padding: 12px 34px; }
@@ -145,7 +152,7 @@
 <main>
   <div id="chart-wrap">
     <canvas id="chart" width="760" height="520"></canvas>
-    <div id="chart-caption"><b>◆</b> GOLD = RESOLVED &nbsp; <b style="color:var(--green)">◆</b> GREEN = CHARTED &nbsp; <b style="color:var(--blue-sig)">◇</b> BLUE = HEARD, NOT YET SCANNED &nbsp;·&nbsp; CLICK A SYSTEM TO SELECT IT, CLICK A LINKED SYSTEM AND JUMP</div>
+    <div id="chart-caption"><b>◆</b> GOLD = RESOLVED &nbsp; <b style="color:var(--green)">◆</b> GREEN = CHARTED &nbsp; <b style="color:var(--blue-sig)">◇</b> BLUE = HEARD, NOT YET SCANNED &nbsp;·&nbsp; <b style="color:var(--gold)">— —</b> GOLD LINE = WAY HOME, PRICED IN FUEL &nbsp;·&nbsp; CLICK A SYSTEM TO SELECT IT, CLICK A LINKED SYSTEM AND JUMP</div>
     <div class="panel" id="log-strip">
       <h2>DISCOVERY LOG · 发现日志 &nbsp; <span style="color:var(--green)">● NEW</span> <span style="color:var(--gold)">▲ NOTE</span> <span style="color:var(--blue-sig)">? HEARD</span></h2>
       <div id="log-list"></div>
@@ -159,6 +166,7 @@
       <div class="res-box" id="box-hull"><div class="res-label">HULL</div><div class="res-val"><span id="res-hull">0</span><small id="res-hull-max">/20</small></div><span class="delta" id="delta-hull"></span></div>
       <div class="res-box" id="box-parts"><div class="res-label">PARTS</div><div class="res-val" id="res-parts">0</div><span class="delta" id="delta-parts"></span></div>
     </div>
+    <div id="fuel-line">—</div>
 
     <div class="panel">
       <h2>CURRENT SYSTEM · 当前星系</h2>
@@ -208,12 +216,14 @@
     <h3>— CHOOSE YOUR HULL · 选船 —</h3>
     <div id="hull-row"></div>
     <div id="hull-line"></div>
+    <h3>— CREW · 船员 —</h3>
+    <div id="crew-row"></div>
     <h3>— HOW TO PLAY · 玩法 —</h3>
     <div class="howto">
       <b>SCAN</b> spends 2 FUEL and raises SIGNAL — it turns heard “?” signals into charted anomalies.<br>
-      <b>JUMP</b> spends 3 FUEL along the copper routes. <b>LAND</b> on a charted anomaly and pick one of three trades — every number is printed on the card, nothing is hidden. Tier 2 hurts 1 extra HULL, Tier 3 hurts 2, and Tier 3 needs SIGNAL 10 to even land.<br>
+      <b>JUMP</b> spends 2 FUEL along the copper routes. <b>LAND</b> on a charted anomaly and pick one of three trades — every number is printed on the card, nothing is hidden. Tier 2 hurts 1 extra HULL, Tier 3 hurts 2, and Tier 3 needs SIGNAL 10 to even land.<br>
       <b>REPAIR</b> spends 3 PARTS for 4 HULL. Low on fuel? <b>DISTRESS</b> spends 2 SIGNAL on a 50/50 call: rescue fuel, or pirates.<br>
-      When FUEL runs low, <b>RETURN</b> to SOL GATE and bank the run. Score = anomalies ×100 + logs ×50 + parts ×10 + signal.
+      When FUEL runs low, <b>RETURN</b> to SOL GATE and bank the run — docking home alive pays a +500 safe-return bonus; running dry or losing the hull forfeits it. The gold line on the chart is your way home, priced in FUEL — every jump out is a jump you must pay to get back. Score = anomalies ×100 + logs ×50 + parts ×10 + signal + 500 safe return.
     </div>
     <button class="big-btn" id="btn-start">START EXPEDITION 〔ENTER〕</button>
   </div>

@@ -3,7 +3,7 @@
 // screenshots. In ?shot= mode the scene is staged synchronously at boot
 // and the clock is frozen, so the frame is identical every run.
 import {
-  SYSTEMS, HULLS, UPGRADES, COST, LOW_FUEL,
+  SYSTEMS, HULLS, UPGRADES, COST, LOW_FUEL, CREW,
   systemById, anomaliesIn, anomalyById, neighbors,
 } from './config.js';
 import {
@@ -11,6 +11,7 @@ import {
   newRun, startExpedition, doScan, doJump, openCard, applyChoice,
   doRepair, doDistress, doReturn, buyUpgrade, resolvedCount, logsCount,
   phaseLabel, computeScore, rankFor, jumpCost, landGate,
+  pathHome, returnFuelCost, jumpsLeft, leftBehind,
 } from './game.js';
 import { drawChart } from './render.js';
 import { bindInput } from './input.js';
@@ -73,6 +74,17 @@ function renderHUD() {
   }
   $('res-fuel-max').textContent = '/' + s.maxFuel;
   $('res-hull-max').textContent = '/' + s.maxHull;
+  // Fuel as a countdown, not a static number: how many jumps the tank
+  // still buys, and what the trip home costs from here.
+  if (s.screen === SCREEN_PLAY) {
+    const hops = pathHome(s).length;
+    const home = s.system === 'SOL'
+      ? 'AT SOL GATE — DOCK HOME FREE'
+      : `WAY HOME ${hops} JUMP${hops > 1 ? 'S' : ''} · ${returnFuelCost(s)} FUEL`;
+    $('fuel-line').innerHTML = `FUEL BUYS <b>≈${jumpsLeft(s)} JUMPS</b> · ${home} · <span class="dim">EVERY JUMP OUT MUST BE PAID BACK</span>`;
+  } else {
+    $('fuel-line').textContent = '—';
+  }
   $('phase-label').textContent = s.screen === SCREEN_PLAY ? phaseLabel(s) : '—';
   $('score-label').textContent = s.screen === SCREEN_TITLE ? 'SCORE 0' : 'SCORE ' + computeScore(s);
   $('count-label').textContent = `${resolvedCount(s)}/36 ANOMALIES · ${logsCount(s)}/20 LOGS`;
@@ -90,7 +102,7 @@ function renderHUD() {
   const list = $('anomaly-list');
   list.innerHTML = '';
   for (const a of anomaliesIn(s.system)) {
-    const done = !!s.resolved[a.id];
+    const done = s.resolved[a.id] !== undefined;
     const known = !!s.revealed[a.id];
     const heard = !!s.heard[a.id];
     const div = document.createElement('div');
@@ -204,6 +216,14 @@ function renderOverlays() {
     const reason = s.endReason === 'return' ? 'DOCKED AT SOL GATE — EXPEDITION COMPLETE'
       : s.endReason === 'fuel' ? 'OUT OF FUEL — ADRIFT'
       : 'HULL LOST — THE SHIP IS GONE';
+    const crewNames = CREW.map((c) => c.name).join(' · ');
+    const crewLine = s.endReason === 'return'
+      ? `CREW: ALL FIVE HOME — ${crewNames}`
+      : `CREW: LOST WITH THE SHIP — ${crewNames}`;
+    const left = leftBehind(s);
+    const leftLine = (left.anomalies + left.logs) > 0
+      ? `LEFT BEHIND: ${left.anomalies} anomalies ×100 + ${left.logs} logs ×50 = ${left.score} score still out there, in the dark.`
+      : 'NOTHING LEFT BEHIND — the whole chart is charted.';
     $('summary-body').innerHTML =
       `<div class="sum-reason">${reason}</div>` +
       `<div class="sum-score">${s.score}</div>` +
@@ -217,7 +237,9 @@ function renderOverlays() {
       `<div><span>${s.parts}</span> PARTS BANKED</div>` +
       `<div><span>${s.signal}</span> SIGNAL HELD</div>` +
       `<div><span>${s.distressCalls}</span> DISTRESS CALLS</div></div>` +
-      `<div class="sum-note">Score = anomalies ×100 + logs ×50 + parts ×10 + signal.</div>`;
+      `<div class="sum-note">${crewLine}</div>` +
+      `<div class="sum-note">${leftLine}</div>` +
+      `<div class="sum-note">Score = anomalies ×100 + logs ×50 + parts ×10 + signal${s.endReason === 'return' ? ' + 500 safe return' : ' (safe-return bonus +500 forfeited — dock at SOL GATE alive to bank it)'}.</div>`;
   }
 }
 
@@ -274,6 +296,15 @@ $('btn-again').addEventListener('click', () => {
   renderOverlays();
 });
 $('card-close').addEventListener('click', () => { state.cardOpen = null; renderHUD(); });
+
+// Crew roster on the title screen: five named people, not a headcount.
+const crewRow = $('crew-row');
+CREW.forEach((c) => {
+  const div = document.createElement('div');
+  div.className = 'crew-chip';
+  div.innerHTML = `<div class="crew-name">${c.name} · ${c.cn}</div><div class="crew-role">${c.role}</div>`;
+  crewRow.appendChild(div);
+});
 
 // Hull cards on the title screen.
 const hullRow = $('hull-row');

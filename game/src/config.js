@@ -142,6 +142,25 @@ export function anomaliesIn(sysId) {
   return ANOMALIES.filter((a) => a.sys === sysId);
 }
 
+// Five named crew. Every recovered log is signed by one of them —
+// the cost of a lost ship is five named people, not a number.
+// Log authors cycle through the roster in chart order (20 logs / 5 crew).
+export const CREW = [
+  { name: 'IRA VOSS', cn: '沃斯', role: 'CAPTAIN · 船长' },
+  { name: 'MINA OKAFOR', cn: '奥卡福', role: 'NAVIGATOR · 领航员' },
+  { name: 'TOMASZ KOWALSKI', cn: '科瓦尔斯基', role: 'ENGINEER · 轮机长' },
+  { name: 'LENA REYES', cn: '雷耶斯', role: 'SCIENCE · 科学家' },
+  { name: 'JUN TAN', cn: '谭俊', role: 'MEDIC · 医官' },
+];
+
+// The 20 log-bearing anomalies, in chart order; log #i is signed by
+// CREW[i % 5], so each crew member keeps four logs.
+export function logAuthor(anomalyId) {
+  const withLogs = ANOMALIES.filter((a) => a.log);
+  const i = withLogs.findIndex((a) => a.id === anomalyId);
+  return CREW[i < 0 ? 0 : i % CREW.length];
+}
+
 // Five hulls: one idea each, numbers printed on the card.
 export const HULLS = [
   { id: 0, name: 'MOTH SKIFF', cn: '蛾艇', fuel: 30, hull: 20, scan: 0, parts: 2, note: 'Balanced. No surprises.' },
@@ -164,7 +183,7 @@ export const UPGRADES = [
 ];
 
 // Action costs.
-export const COST = { scanFuel: 2, jumpFuel: 3, repairParts: 3, repairHull: 4, distressSignal: 2, distressFuel: 6, distressHull: 3 };
+export const COST = { scanFuel: 2, jumpFuel: 2, repairParts: 3, repairHull: 4, distressSignal: 2, distressFuel: 6, distressHull: 3 };
 export const T3_SIGNAL_GATE = 10; // landing a Tier 3 anomaly needs SIGNAL >= 10
 export const LOW_FUEL = 8; // at or below this, the chart warns RETURN
 
