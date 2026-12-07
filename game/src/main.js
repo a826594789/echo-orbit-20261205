@@ -86,7 +86,7 @@ function renderHUD() {
     $('fuel-line').textContent = '—';
   }
   $('phase-label').textContent = s.screen === SCREEN_PLAY ? phaseLabel(s) : '—';
-  $('score-label').textContent = s.screen === SCREEN_TITLE ? 'SCORE 0' : 'SCORE ' + computeScore(s);
+  $('score-label').textContent = s.screen === SCREEN_TITLE ? 'SCORE 0' : 'SCORE ' + (s.screen === SCREEN_SUMMARY ? s.score : computeScore(s));
   $('count-label').textContent = `${resolvedCount(s)}/36 ANOMALIES · ${logsCount(s)}/20 LOGS`;
 
   // Current system panel.
